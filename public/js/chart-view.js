@@ -6,6 +6,7 @@ import * as LWC from '../vendor/lightweight-charts.mjs';
 import { createFeed, tfById, parseSymbol, displayTicker, isCryptoSymbol, sourceName } from './datafeed.js';
 import { tfIdOf } from './timeframes.js';
 import { IS_STATIC_SITE } from './site.js';
+import { settings as dataSettings } from './env.js';
 import { INDICATORS, PALETTE, UP, DOWN, defaultParams, indicatorLabel, optionLabel, heikinAshi, heikinAshiAt } from './indicators.js';
 import { DrawingLayer, DRAW_COLORS, SYMBOL_SIZE, TOOLS, isSymbol } from './drawings.js';
 import { applyEntryVisibility, isHidden, setHiddenFlag, syncMarkers } from './entry-visibility.js';
@@ -121,7 +122,7 @@ function normalizeIndicator(i) {
 
 export function normalizeChartState(s = {}) {
   return {
-    symbol: typeof s.symbol === 'string' && s.symbol ? s.symbol.slice(0, 100) : (IS_STATIC_SITE ? 'BINANCE:PAXGUSDT' : 'YAHOO:GC=F'),
+    symbol: typeof s.symbol === 'string' && s.symbol ? s.symbol.slice(0, 100) : (IS_STATIC_SITE && !dataSettings.tdKey ? 'BINANCE:PAXGUSDT' : 'YAHOO:GC=F'),
     tf: tfIdOf(s.tf) || '1h', // any timeframe (timeframes.js); saved ids stay as they are
     chartType: CHART_TYPES.some(([k]) => k === s.chartType) ? s.chartType : 'candles',
     logScale: !!s.logScale,

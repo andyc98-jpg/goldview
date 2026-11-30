@@ -105,15 +105,16 @@ const TOOL_GROUPS = [
 
 // The website gets its stock data from Twelve Data, which has no dollar index or 10-year yield
 // under Yahoo's names, so it watches ETFs that track them instead (UUP: the dollar index;
-// IEF: 7-10 year Treasuries, which move opposite to yields). PAX Gold comes first there because
-// it loads without a key.
-const DEFAULT_WATCHLIST = IS_STATIC_SITE ? [
-  '§Gold', 'BINANCE:PAXGUSDT', 'YAHOO:GC=F',
-  '§What moves gold', 'YAHOO:UUP', 'YAHOO:IEF', 'YAHOO:SI=F', 'YAHOO:GDX',
-] : [
+// IEF: 7-10 year Treasuries, which move opposite to yields). PAX Gold comes first there, because it
+// is the only gold price that loads without a key.
+const DESKTOP_WATCHLIST = [
   '§Gold', 'YAHOO:GC=F', 'BINANCE:PAXGUSDT',
   '§What moves gold', 'YAHOO:DX-Y.NYB', 'YAHOO:^TNX', 'YAHOO:SI=F', 'YAHOO:GDX',
 ];
+const WEB_DRIVERS = ['§What moves gold', 'YAHOO:UUP', 'YAHOO:IEF', 'YAHOO:SI=F', 'YAHOO:GDX'];
+const DEFAULT_WATCHLIST = IS_STATIC_SITE
+  ? ['§Gold', 'BINANCE:PAXGUSDT', 'YAHOO:GC=F', ...WEB_DRIVERS]
+  : DESKTOP_WATCHLIST;
 
 const STATUS_TEXT = {
   live: t('common.live'),
@@ -162,9 +163,9 @@ function loadWorkspace() {
 }
 
 let saveTimer = null;
-function saveWorkspace() {
+function saveWorkspace({ now = false } = {}) {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
+  const save = () => {
     ws.charts = ws.charts.map((s, i) => views[i]?.state || s);
     if (!POPOUT) store.set('workspace', ws);
     const a = activeView?.state;
@@ -173,7 +174,8 @@ function saveWorkspace() {
       ? `c=${encodeURIComponent(b64encode(JSON.stringify(a)))}`
       : new URLSearchParams({ s: a.symbol, tf: a.tf }).toString();
     history.replaceState(null, '', `${location.pathname}${location.search}#${hash}`);
-  }, 150);
+  };
+  if (now) save(); else saveTimer = setTimeout(save, 150);
 }
 
 // ---------------------------------------------------------------------------
@@ -714,7 +716,14 @@ $('#set-test').addEventListener('click', async () => {
 $('#settings-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!(await saveProxySettings())) return;
-  settings.set('tdKey', $('#set-td-key').value.trim());
+  const newKey = $('#set-td-key').value.trim();
+  // The website opens on PAX Gold because it needs no key. Once a key is added, charts still on
+  // it switch to spot XAU/USD (GC=F, which the website loads from Twelve Data as XAU/USD).
+  if (IS_STATIC_SITE && newKey && !settings.tdKey) {
+    for (const v of views) if (v.state.symbol === 'BINANCE:PAXGUSDT') v.state.symbol = 'YAHOO:GC=F';
+    saveWorkspace({ now: true }); // before the reload below
+  }
+  settings.set('tdKey', newKey);
   settings.set('tdRate', Math.max(1, Math.round(Number($('#set-td-rate').value) || 8)));
   settings.set('apiBase', $('#set-api').value.trim());
   setLang($('#set-lang').value || null); // '' = follow the system

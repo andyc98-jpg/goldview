@@ -122,7 +122,11 @@ const formatTime = (sec, daily) => {
 };
 const decimals = (s) => { const x = String(s).replace(/0+$/, ''); const i = x.indexOf('.'); return i < 0 ? 0 : x.length - i - 1; };
 /** Display decimals: pairs (forex, metals) up to 5; stocks 2, or 4 below 1. */
-const precisionFor = (pair, closes) => {
+// Decimals brokers quote metals with (Twelve Data sends more).
+const METAL_DECIMALS = { 'XAU/USD': 2, 'XAG/USD': 3, 'XPT/USD': 2, 'XPD/USD': 2 };
+
+const precisionFor = (pair, closes, symbol = '') => {
+  if (METAL_DECIMALS[symbol]) return METAL_DECIMALS[symbol];
   if (pair) return Math.min(5, Math.max(2, ...closes.map(decimals)));
   const last = +closes[closes.length - 1];
   return last > 0 && last < 1 ? 4 : 2;
@@ -166,7 +170,7 @@ export async function tdBars(ticker, tf, { before = null, outputsize = 5000, sin
     bars = aggregateSessions(bars, tf.sec, { anchor, trimFirst: !anchor || (full && !fromDay) });
   }
   const m = j.meta || {};
-  const precision = precisionFor(pair, values.slice(-50).map((v) => v.close));
+  const precision = precisionFor(pair, values.slice(-50).map((v) => v.close), sym.symbol);
   return {
     meta: {
       symbol: ticker,
@@ -215,8 +219,8 @@ export async function tdQuotes(tickers) {
   const parse = (t, q) => {
     const price = +q.close, prev = +q.previous_close;
     if (!Number.isFinite(price)) return;
-    out.push({ symbol: t, name: q.name, price, prevClose: Number.isFinite(prev) ? prev : null,
-      change: Number.isFinite(+q.percent_change) ? +q.percent_change : null, precision: precisionFor(String(q.symbol || '').includes('/'), [q.close]) });
+    out.push({ symbol: t, name: q.name, price, prevClose: Number.isFinite(prev) ? prev : null, open: q.is_market_open !== false,
+      change: Number.isFinite(+q.percent_change) ? +q.percent_change : null, precision: precisionFor(String(q.symbol || '').includes('/'), [q.close], String(q.symbol || '')) });
   };
   for (let i = 0; i < plain.length; i += 8) {
     const chunk = plain.slice(i, i + 8);

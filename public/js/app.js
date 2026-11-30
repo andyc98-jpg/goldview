@@ -105,13 +105,14 @@ const TOOL_GROUPS = [
 
 // The website gets its stock data from Twelve Data, which has no dollar index or 10-year yield
 // under Yahoo's names, so it watches ETFs that track them instead (UUP: the dollar index;
-// IEF: 7-10 year Treasuries, which move opposite to yields). PAX Gold comes first there, because it
-// is the only gold price that loads without a key.
+// IEF: 7-10 year Treasuries, which move opposite to yields; SLV: silver, as spot silver would
+// cost a Twelve Data credit a minute, see SpotMetalPoll in datafeed.js). PAX Gold comes first
+// there, because it is the only gold price that loads without a key.
 const DESKTOP_WATCHLIST = [
   '§Gold', 'YAHOO:GC=F', 'BINANCE:PAXGUSDT',
   '§What moves gold', 'YAHOO:DX-Y.NYB', 'YAHOO:^TNX', 'YAHOO:SI=F', 'YAHOO:GDX',
 ];
-const WEB_DRIVERS = ['§What moves gold', 'YAHOO:UUP', 'YAHOO:IEF', 'YAHOO:SI=F', 'YAHOO:GDX'];
+const WEB_DRIVERS = ['§What moves gold', 'YAHOO:UUP', 'YAHOO:IEF', 'YAHOO:SLV', 'YAHOO:GDX'];
 const DEFAULT_WATCHLIST = IS_STATIC_SITE
   ? ['§Gold', 'BINANCE:PAXGUSDT', 'YAHOO:GC=F', ...WEB_DRIVERS]
   : DESKTOP_WATCHLIST;

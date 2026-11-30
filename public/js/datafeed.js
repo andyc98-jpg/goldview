@@ -11,6 +11,7 @@ import { historyReady, cryptoOlder, cryptoWindow, yahooOlder, prefetchHistory } 
 import { YahooDirectStream } from './yahoo-direct.js';
 import { tdBars, tdSearch, tdQuotes } from './twelvedata.js';
 import { store } from './util.js';
+import { IS_STATIC_SITE } from './site.js';
 import { t } from './i18n.js';
 import { tfById, basePlan, aggregateUtc, groupBars, utcBucket, sessionStart } from './timeframes.js';
 import { EXCHANGE_SOURCES, isExchangeSource, ExchangeFeed, exchangeMarket, exchangeList, streamExchangeQuotes } from './crypto-exchanges.js';
@@ -33,9 +34,65 @@ export function parseSymbol(full) {
   return { source: full.slice(0, i).toUpperCase(), ticker: full.slice(i + 1) };
 }
 
+// Metals on the static website. Twelve Data has no futures, so GC=F and friends load there as
+// spot (XAU/USD…, see toTd in twelvedata.js). Their live prices must be spot too: Yahoo's stream
+// would send futures prices, which sit some dollars away from spot. So instead one shared poll
+// asks Twelve Data for the spot price every minute (one credit per metal, however many charts,
+// watchlists and paper orders use it), and the ticker reads XAUUSD rather than GC=F.
+const SPOT_METALS = { 'GC=F': 'XAUUSD', 'SI=F': 'XAGUSD', 'PL=F': 'XPTUSD', 'PA=F': 'XPDUSD' };
+const SPOT_POLL_MS = 60000;
+export const isSpotMetal = (ticker) => IS_STATIC_SITE && Object.hasOwn(SPOT_METALS, ticker);
+
+class SpotMetalPoll {
+  constructor() {
+    this.subs = new Map(); // ticker -> Set of callbacks
+    this.last = new Map(); // ticker -> last quote from tdQuotes
+    this.timer = null;
+  }
+
+  /** fn({ price, change, prevClose, precision, name, open }) about once a minute. Returns unsubscribe. */
+  subscribe(ticker, fn) {
+    let set = this.subs.get(ticker);
+    if (!set) {
+      this.subs.set(ticker, set = new Set());
+      this.schedule(300); // a new metal: ask soon (several subscribers at startup share one request)
+    } else if (this.last.has(ticker)) {
+      fn(this.last.get(ticker));
+    }
+    set.add(fn);
+    return () => {
+      set.delete(fn);
+      if (!set.size) this.subs.delete(ticker);
+    };
+  }
+
+  schedule(ms) {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.poll(), ms);
+  }
+
+  async poll() {
+    const tickers = [...this.subs.keys()];
+    if (!tickers.length) { this.timer = null; return; }
+    // A background tab doesn't need prices, and every request spends the visitor's credits.
+    if (typeof document === 'undefined' || !document.hidden) {
+      try {
+        for (const q of await tdQuotes(tickers)) {
+          this.last.set(q.symbol, q);
+          this.subs.get(q.symbol)?.forEach((fn) => fn(q));
+        }
+      } catch { /* no key yet, or out of credits: keep the last price */ }
+    }
+    this.schedule(SPOT_POLL_MS);
+  }
+}
+
+const spotMetals = new SpotMetalPoll();
+
 /** Ticker as shown to people, e.g. BTCUSDT.P for a perpetual. */
 export function displayTicker(full) {
   const { source, ticker } = parseSymbol(full);
+  if (source === 'YAHOO' && isSpotMetal(ticker)) return SPOT_METALS[ticker];
   return ticker + (SOURCES[source]?.suffix || '');
 }
 
@@ -649,7 +706,16 @@ class YahooFeed {
       clearTimeout(this.quietTimer);
       this.quietTimer = setTimeout(() => { streaming = false; if (!this.closed) status('polling'); }, ms);
     };
-    this.unsub = yahooLive.subscribe(this.ticker, (t) => {
+    if (!this.server && isSpotMetal(this.ticker)) {
+      // Spot gold and other metals on the website: Twelve Data's spot price once a minute.
+      this.unsub = spotMetals.subscribe(this.ticker, (q) => {
+        if (this.closed) return;
+        if (!q.open) return; // market closed: no new candles at a weekend timestamp
+        if (!streaming) { streaming = true; status('live'); }
+        quiet();
+        tick({ time: Math.floor(Date.now() / 1000) + this.tzOffset, price: q.price, volume: 0 });
+      });
+    } else this.unsub = yahooLive.subscribe(this.ticker, (t) => {
       if (this.closed) return;
       if (!streaming) { streaming = true; status('live'); }
       quiet();
@@ -971,7 +1037,16 @@ export class QuoteStream {
     open();
   }
 
-  startYahoo(tickers, gen) {
+  startYahoo(allTickers, gen) {
+    // Spot metals on the website: the shared Twelve Data poll (see SpotMetalPoll), not Yahoo.
+    for (const ticker of allTickers.filter(isSpotMetal)) {
+      this.unsubs.push(spotMetals.subscribe(ticker, (q) => {
+        if (gen !== this.gen) return;
+        this.onQuote(`YAHOO:${ticker}`, { price: q.price, change: q.change, precision: q.precision, name: q.name });
+      }));
+    }
+    const tickers = allTickers.filter((t) => !isSpotMetal(t));
+    if (!tickers.length) return;
     // Live ticks move the price; a slow poll supplies the previous close for the % change.
     for (const ticker of tickers) {
       this.unsubs.push(yahooLive.subscribe(ticker, (t) => {

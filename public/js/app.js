@@ -29,6 +29,7 @@ import {
   setCommunityView, likeUrl, isOfficial, authorLabel,
 } from './community.js';
 import { settings, apiUrl, dataMode } from './env.js';
+import { IS_STATIC_SITE } from './site.js';
 import { tdCheckKey } from './twelvedata.js';
 import { checkForUpdate } from './update.js';
 import { initHistoryUI, openHistorySettings } from './history-ui.js';
@@ -102,7 +103,14 @@ const TOOL_GROUPS = [
   { id: 'positions', tools: ['long', 'short'] },
 ];
 
-const DEFAULT_WATCHLIST = [
+// The website gets its stock data from Twelve Data, which has no dollar index or 10-year yield
+// under Yahoo's names, so it watches ETFs that track them instead (UUP: the dollar index;
+// IEF: 7-10 year Treasuries, which move opposite to yields). PAX Gold comes first there because
+// it loads without a key.
+const DEFAULT_WATCHLIST = IS_STATIC_SITE ? [
+  '§Gold', 'BINANCE:PAXGUSDT', 'YAHOO:GC=F',
+  '§What moves gold', 'YAHOO:UUP', 'YAHOO:IEF', 'YAHOO:SI=F', 'YAHOO:GDX',
+] : [
   '§Gold', 'YAHOO:GC=F', 'BINANCE:PAXGUSDT',
   '§What moves gold', 'YAHOO:DX-Y.NYB', 'YAHOO:^TNX', 'YAHOO:SI=F', 'YAHOO:GDX',
 ];

@@ -42,8 +42,9 @@ The app isn't code-signed, so the first launch shows a warning:
 Open **https://andyc98-jpg.github.io/goldview/** in Chrome, then tap **⋮ → Install app** (on iPad, Safari → Share → **Add to Home Screen**). It opens full screen like any other app.
 
 The web version has no data server of its own, so:
-- **PAX Gold and other crypto** work right away.
-- **Gold, the dollar index, yields and silver** need a free key from [Twelve Data](https://twelvedata.com/pricing) (800 requests a day). Paste it under ⚙ once; it stays on that device. With a key, the gold chart shows spot **XAU/USD**.
+- It opens on **PAX Gold** (`PAXGUSDT`), which tracks spot gold 24/7 and needs no key. Other crypto works without a key too.
+- **Gold (`GC=F`), silver and ETFs** need a free key from [Twelve Data](https://twelvedata.com/pricing) (800 requests a day). Paste it under ⚙ once; it stays on that device. With a key, `GC=F` shows spot **XAU/USD**.
+- Twelve Data has no dollar index or 10-year yield, so the web watchlist uses ETFs that follow them: **UUP** (tracks the dollar index) and **IEF** (7–10 year Treasuries, which move opposite to yields).
 
 ### Behind a firewall
 

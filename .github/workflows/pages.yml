@@ -30,6 +30,9 @@ jobs:
       # If Nasdaq can't be reached from GitHub's machines, the lists committed in the repo are used.
       - name: Refresh US market lists
         run: node scripts/update-data.mjs || echo "Using the market lists committed in the repo"
+      # Marks the page as the website (public/js/site.js), so it opens on symbols that load without a key.
+      - name: Mark the page as the static website
+        run: sed -i 's#<meta name="viewport"#<meta name="goldview-static-site" content="1">\n  &#' public/index.html && grep -q goldview-static-site public/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

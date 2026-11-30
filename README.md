@@ -37,6 +37,14 @@ The app isn't code-signed, so the first launch shows a warning:
 - **Windows:** in "Windows protected your PC", click **More info → Run anyway**.
 - **macOS:** drag GoldView into Applications and open it. When macOS says it can't verify the app, click **Cancel** (not Move to Trash), then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
+### Android tablet or phone (and iPad)
+
+Open **https://andyc98-jpg.github.io/goldview/** in Chrome, then tap **⋮ → Install app** (on iPad, Safari → Share → **Add to Home Screen**). It opens full screen like any other app.
+
+The web version has no data server of its own, so:
+- **PAX Gold and other crypto** work right away.
+- **Gold, the dollar index, yields and silver** need a free key from [Twelve Data](https://twelvedata.com/pricing) (800 requests a day). Paste it under ⚙ once; it stays on that device. With a key, the gold chart shows spot **XAU/USD**.
+
 ### Behind a firewall
 
 If Yahoo or Binance are blocked where you are, route the app through a proxy: ⚙ → **Network proxy**.
